@@ -1,0 +1,10 @@
+# Copy this file to terraform.tfvars and fill in real values.
+# terraform.tfvars is in .gitignore on purpose, it should never be committed
+# since it will hold the database password.
+
+aws_region   = "eu-central-1"
+project_name = "innovatech"
+environment  = "dev"
+
+db_username = "admin"
+db_password = "changeme-use-a-real-secret"
