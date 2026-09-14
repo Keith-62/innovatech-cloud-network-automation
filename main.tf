@@ -1,10 +1,4 @@
-# Root module. This wires the three building blocks of the Week 1
-# architecture together: network, compute, and database. Each one is
-# its own module under modules/ so it can be worked on separately.
-#
-# This is the initial structure for Phase 1.2. The modules themselves
-# are still mostly placeholders (see the TODO comments inside each
-# one) and get filled in and tested against real AWS during Phase 2.
+
 
 module "network" {
   source = "./modules/network"
