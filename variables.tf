@@ -1,29 +1,43 @@
-variable "aws_region" {
-  description = "AWS region to deploy into."
-  type        = string
-  default     = "eu-central-1"
-}
-
-variable "project_name" {
-  description = "Short name used to prefix/tag resources, e.g. innovatech."
-  type        = string
-  default     = "innovatech"
+﻿variable "project_name" {
+  type    = string
+  default = "innovatech"
 }
 
 variable "environment" {
-  description = "Environment name, e.g. dev or prod."
-  type        = string
-  default     = "dev"
+  type    = string
+  default = "dev"
+}
+
+variable "aws_region" {
+  type    = string
+  default = "eu-central-1"
 }
 
 variable "db_username" {
-  description = "Master username for the MySQL database."
-  type        = string
-  default     = "admin"
+  type = string
 }
 
 variable "db_password" {
-  description = "Master password for the MySQL database. Do not put a real value here, pass it in with a .tfvars file that is not committed, or an environment variable."
-  type        = string
-  sensitive   = true
+  type      = string
+  sensitive = true
+}
+
+variable "db_instance_class" {
+  type    = string
+  default = "db.t3.micro"
+}
+
+variable "db_allocated_storage" {
+  type    = number
+  default = 20
+}
+
+variable "container_image" {
+  type    = string
+  default = "nginx:latest"
+}
+
+variable "desired_count" {
+  type    = number
+  default = 2
 }

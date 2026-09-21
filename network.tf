@@ -1,29 +1,7 @@
-# Network module
-#
-# This is the part of the design doc that matters most for
-# REQ-NCA-P1-01 (network segmentation) and REQ-NCA-P1-02 (the
-# database must not be reachable from the public internet).
-#
-# What this builds:
-#   - One VPC
-#   - Public subnets (2 AZs): the load balancer and Nginx web
-#     containers go here
-#   - Private subnets (2 AZs): the MySQL database goes here, with no
-#     route to the internet at all
-#   - An Internet Gateway and a public route table, used only by the
-#     public subnets
-#   - Two security groups: one for the web tier (open to the
-#     internet on 80/443), one for the database (only accepts
-#     traffic from the web security group, on port 3306)
-#
-# This part is fleshed out already since it is the foundation
-# everything else sits on. Compute and database modules still have
-# TODOs to fill in during Phase 2.
-
-resource "aws_vpc" "main" {
-  cidr_block           = var.vpc_cidr
-  enable_dns_support   = true
+﻿resource "aws_vpc" "main" {
+  cidr_block           = "10.0.0.0/16"
   enable_dns_hostnames = true
+  enable_dns_support   = true
 
   tags = {
     Name = "${var.project_name}-${var.environment}-vpc"
@@ -39,10 +17,10 @@ resource "aws_internet_gateway" "main" {
 }
 
 resource "aws_subnet" "public" {
-  count                   = length(var.public_subnet_cidrs)
+  count                   = 2
   vpc_id                  = aws_vpc.main.id
-  cidr_block              = var.public_subnet_cidrs[count.index]
-  availability_zone       = var.availability_zones[count.index]
+  cidr_block              = "10.0.${count.index + 1}.0/24"
+  availability_zone       = element(["eu-central-1a", "eu-central-1b"], count.index)
   map_public_ip_on_launch = true
 
   tags = {
@@ -51,10 +29,10 @@ resource "aws_subnet" "public" {
 }
 
 resource "aws_subnet" "private" {
-  count             = length(var.private_subnet_cidrs)
+  count             = 2
   vpc_id            = aws_vpc.main.id
-  cidr_block        = var.private_subnet_cidrs[count.index]
-  availability_zone = var.availability_zones[count.index]
+  cidr_block        = "10.0.10${count.index + 1}.0/24"
+  availability_zone = element(["eu-central-1a", "eu-central-1b"], count.index)
 
   tags = {
     Name = "${var.project_name}-${var.environment}-private-${count.index + 1}"
@@ -75,14 +53,10 @@ resource "aws_route_table" "public" {
 }
 
 resource "aws_route_table_association" "public" {
-  count          = length(aws_subnet.public)
+  count          = 2
   subnet_id      = aws_subnet.public[count.index].id
   route_table_id = aws_route_table.public.id
 }
-
-# No route table / NAT gateway for the private subnets on purpose.
-# The database does not need outbound internet access, so it just
-# uses the VPC's default (local-only) routing.
 
 resource "aws_security_group" "web" {
   name        = "${var.project_name}-${var.environment}-web-sg"
@@ -119,7 +93,7 @@ resource "aws_security_group" "web" {
 
 resource "aws_security_group" "db" {
   name        = "${var.project_name}-${var.environment}-db-sg"
-  description = "Only allows inbound MySQL traffic from the web security group. This is what satisfies REQ-NCA-P1-02."
+  description = "Only allows inbound MySQL traffic from the web security group."
   vpc_id      = aws_vpc.main.id
 
   ingress {
@@ -139,5 +113,9 @@ resource "aws_security_group" "db" {
 
   tags = {
     Name = "${var.project_name}-${var.environment}-db-sg"
+  }
+
+  lifecycle {
+    ignore_changes = [description]
   }
 }
