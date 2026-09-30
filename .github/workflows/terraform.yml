@@ -51,5 +51,6 @@ jobs:
         run: docker build -t 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-demo-app:latest ./demo-app
       - name: Push to ECR
         run: |
-          aws ecr get-login-password --region eu-central-1 | docker login --username AWS --password-stdin 136191772756.dkr.ecr.eu-central-1.amazonaws.com
+          $password = aws ecr get-login-password --region eu-central-1
+          docker login --username AWS --password $password 136191772756.dkr.ecr.eu-central-1.amazonaws.com
           docker push 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-demo-app:latest
