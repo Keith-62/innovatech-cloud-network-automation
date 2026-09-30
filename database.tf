@@ -1,4 +1,4 @@
-﻿resource "aws_db_subnet_group" "main" {
+resource "aws_db_subnet_group" "main" {
   name       = "${var.project_name}-${var.environment}-db-subnet-group"
   subnet_ids = aws_subnet.private[*].id
 
@@ -22,7 +22,7 @@ resource "aws_db_instance" "main" {
   password = var.db_password
 
   publicly_accessible = false
-  skip_final_snapshot  = true
+  skip_final_snapshot = true
 
   tags = {
     Name = "${var.project_name}-${var.environment}-mysql"
