@@ -1,0 +1,49 @@
+name: Terraform and App CI/CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Apply Terraform changes to AWS (not just plan)'
+        type: boolean
+        default: false
+
+jobs:
+  terraform-plan:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Terraform Format Check
+        run: terraform fmt -check
+      - name: Terraform Init
+        run: terraform init
+      - name: Terraform Validate
+        run: terraform validate
+      - name: Terraform Plan
+        run: terraform plan -no-color
+
+  terraform-apply:
+    needs: terraform-plan
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.apply == 'true'
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Terraform Init
+        run: terraform init
+      - name: Terraform Apply
+        run: terraform apply -auto-approve
+
+  app-build-deploy:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint PHP syntax
+        run: docker run --rm -v ${{ github.workspace }}\demo-app:/app php:8.2-cli php -l /app/index.php
+      - name: Build image
+        run: docker build -t 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-demo-app:latest ./demo-app
+      - name: Push to ECR
+        run: |
+          aws ecr get-login-password --region eu-central-1 | docker login --username AWS --password-stdin 136191772756.dkr.ecr.eu-central-1.amazonaws.com
+          docker push 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-demo-app:latest
