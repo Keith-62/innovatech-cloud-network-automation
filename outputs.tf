@@ -9,3 +9,7 @@ output "ecs_cluster_name" {
 output "database_endpoint" {
   value = aws_db_instance.main.endpoint
 }
+
+output "soar_webhook_url" {
+  value = "${trimsuffix(aws_apigatewayv2_stage.soar.invoke_url, "/")}/soar-event"
+}
