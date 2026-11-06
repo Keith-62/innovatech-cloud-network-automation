@@ -39,5 +39,5 @@ variable "container_image" {
 
 variable "desired_count" {
   type    = number
-  default = 2
+  default = 0 # kept stopped intentionally for cost, same pattern as RDS; bump to 2 for a live demo
 }
