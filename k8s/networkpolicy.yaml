@@ -1,0 +1,25 @@
+# Calico enforces this (Flannel accepts NetworkPolicy objects but silently
+# does not enforce them - exactly why Flannel was rejected and Calico
+# installed in k3s/bootstrap.sh, see CS3 design doc REQ-06). This is the
+# first NetworkPolicy this cluster actually needs: it restricts the 3
+# role-desktop pods so only guacd can reach their VNC port. A plain
+# networking.k8s.io/v1 NetworkPolicy is enough - no Calico-specific CRD
+# required, which keeps this portable if the cluster ever moved off Calico.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: desktops-ingress-from-guacd-only
+spec:
+  podSelector:
+    matchLabels:
+      role: desktop
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: guacd
+      ports:
+        - protocol: TCP
+          port: 5901

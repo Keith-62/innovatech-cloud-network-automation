@@ -100,12 +100,20 @@ resource "aws_lambda_function" "employee_lifecycle" {
   handler          = "lambda_function.handler"
   runtime          = "python3.12"
   role             = aws_iam_role.employee_lifecycle.arn
-  timeout          = 10
+  timeout          = 15 # bumped from 10s: onboard/offboard now also makes an HTTP call to Guacamole's REST API
 
   environment {
     variables = {
       USER_POOL_ID     = aws_cognito_user_pool.employees.id
       AUDIT_TABLE_NAME = aws_dynamodb_table.employee_audit_log.name
+      # Guacamole is reached over its public NodePort (no TLS yet - same
+      # documented MVP simplification as the portal frontend). Lambda runs
+      # outside any VPC, so it already has internet egress to the node's
+      # public IP without extra networking.
+      GUACAMOLE_URL            = "http://${aws_instance.k3s_node.public_ip}:30090/guacamole"
+      GUACAMOLE_ADMIN_USER     = var.guacamole_admin_user
+      GUACAMOLE_ADMIN_PASSWORD = var.guacamole_admin_password
+      GUACAMOLE_VNC_PASSWORD   = var.guacamole_vnc_password
     }
   }
 

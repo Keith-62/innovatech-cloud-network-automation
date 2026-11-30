@@ -19,6 +19,21 @@ resource "aws_ecr_repository" "portal_backend" {
   force_delete = true
 }
 
+resource "aws_ecr_repository" "desktop_engineering" {
+  name         = "${var.project_name}-desktop-engineering"
+  force_delete = true
+}
+
+resource "aws_ecr_repository" "desktop_finance" {
+  name         = "${var.project_name}-desktop-finance"
+  force_delete = true
+}
+
+resource "aws_ecr_repository" "desktop_hr" {
+  name         = "${var.project_name}-desktop-hr"
+  force_delete = true
+}
+
 resource "aws_security_group" "k3s" {
   name        = "${var.project_name}-${var.environment}-k3s-sg"
   description = "k3s node - only the portal's NodePort is open to the internet; no SSH, management is via SSM like the workstation."
@@ -28,6 +43,14 @@ resource "aws_security_group" "k3s" {
     description = "Portal frontend NodePort (HTTP only for this MVP - TLS/ALB is a documented next step, not built yet)"
     from_port   = 30080
     to_port     = 30080
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description = "Guacamole web UI NodePort - this is the only path to the role-based desktop pods; the desktop pods themselves have no ingress rule here at all (Calico NetworkPolicy restricts them to guacd only, see k8s/networkpolicy.yaml)"
+    from_port   = 30090
+    to_port     = 30090
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
@@ -89,6 +112,9 @@ resource "aws_iam_role_policy" "k3s_node_ecr" {
         Resource = [
           aws_ecr_repository.portal_frontend.arn,
           aws_ecr_repository.portal_backend.arn,
+          aws_ecr_repository.desktop_engineering.arn,
+          aws_ecr_repository.desktop_finance.arn,
+          aws_ecr_repository.desktop_hr.arn,
         ]
       },
     ]
@@ -122,4 +148,45 @@ resource "aws_instance" "k3s_node" {
     Name = "${var.project_name}-${var.environment}-k3s-node"
     role = "k3s-single-node"
   }
+}
+
+# CI (running on the self-hosted runner) has no direct network path to the
+# k3s API server - port 6443 is intentionally not opened to the internet,
+# same "no direct exposure" reasoning as everything else in this design.
+# Instead CI uploads rendered manifests here, then tells the node to pull
+# and apply them via SSM (aws ssm send-command), which the node already
+# has permission for via AmazonSSMManagedInstanceCore.
+resource "aws_s3_bucket" "deploy_manifests" {
+  bucket        = "${var.project_name}-${var.environment}-deploy-manifests-${data.aws_caller_identity.current.account_id}"
+  force_destroy = true
+
+  tags = {
+    Name = "${var.project_name}-${var.environment}-deploy-manifests"
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "deploy_manifests" {
+  bucket                  = aws_s3_bucket.deploy_manifests.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_iam_role_policy" "k3s_node_s3" {
+  name = "${var.project_name}-${var.environment}-k3s-node-s3"
+  role = aws_iam_role.k3s_node.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "ReadDeployManifests"
+      Effect   = "Allow"
+      Action   = ["s3:GetObject", "s3:ListBucket"]
+      Resource = [
+        aws_s3_bucket.deploy_manifests.arn,
+        "${aws_s3_bucket.deploy_manifests.arn}/*",
+      ]
+    }]
+  })
 }

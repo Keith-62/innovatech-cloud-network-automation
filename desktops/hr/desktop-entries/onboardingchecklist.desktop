@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Onboarding Checklist
+Comment=Role-based stub app (CS3 MVP demo)
+Exec=/opt/apps/onboardingchecklist.sh
+Icon=x-office-document
+Terminal=false
+Type=Application
+Categories=Office;

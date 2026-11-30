@@ -6,3 +6,6 @@ environment  = "dev"
 
 db_username = "admin"
 db_password = "changeme-use-a-real-secret"
+
+guacamole_admin_user     = "guacadmin"
+guacamole_admin_password = "changeme-use-a-real-secret"

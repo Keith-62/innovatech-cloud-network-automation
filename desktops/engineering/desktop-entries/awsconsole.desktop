@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=AWS Console (dev)
+Comment=Role-based stub app (CS3 MVP demo)
+Exec=/opt/apps/awsconsole.sh
+Icon=applications-system
+Terminal=false
+Type=Application
+Categories=Development;

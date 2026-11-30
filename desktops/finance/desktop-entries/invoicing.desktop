@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Invoicing System
+Comment=Role-based stub app (CS3 MVP demo)
+Exec=/opt/apps/invoicing.sh
+Icon=x-office-spreadsheet
+Terminal=false
+Type=Application
+Categories=Office;

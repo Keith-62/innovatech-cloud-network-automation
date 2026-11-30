@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Innovatech Self-Service Portal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <h1>Innovatech Self-Service Portal</h1>
+
+  <section>
+    <h2>Onboard an employee (HR)</h2>
+    <label>Name: <input id="onbName" type="text" /></label>
+    <label>Department: <input id="onbDept" type="text" placeholder="e.g. Engineering" /></label>
+    <label>Job role (access group):
+      <select id="onbRole">
+        <option value="engineering">engineering</option>
+        <option value="finance">finance</option>
+        <option value="hr">hr</option>
+      </select>
+    </label>
+    <button onclick="onboard()">Create account &amp; grant access</button>
+    <div id="onbStatus"></div>
+    <small class="hint">This calls the Employee Lifecycle Lambda, which creates the Cognito
+      account, adds the employee to the matching access group, and provisions their
+      role-based virtual desktop in Guacamole.</small>
+  </section>
+
+  <section>
+    <h2>Offboard an employee (HR)</h2>
+    <label>Employee ID: <input id="offId" type="number" /></label>
+    <button onclick="offboard()">Revoke access</button>
+    <div id="offStatus"></div>
+  </section>
+
+  <section>
+    <h2>Employees</h2>
+    <button onclick="loadEmployees()">Refresh list</button>
+    <ul id="employeeList"></ul>
+  </section>
+
+  <section>
+    <h2>My role-based desktop</h2>
+    <p>Once onboarded, employees do not get a list of app links here - they log into
+      their own virtual desktop, which shows only the apps for their role.</p>
+    <a id="desktopLink" class="desktop-link" href="#" target="_blank">Open my desktop (Guacamole)</a>
+    <div><small class="hint">Set <code>GUACAMOLE_URL</code> in script.js or pass it in at build time.</small></div>
+  </section>
+
+  <script src="script.js"></script>
+</body>
+</html>

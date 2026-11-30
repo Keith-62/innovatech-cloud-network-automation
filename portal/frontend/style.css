@@ -1,0 +1,36 @@
+body {
+  font-family: Arial, sans-serif;
+  max-width: 640px;
+  margin: 2rem auto;
+  color: #222;
+}
+
+section {
+  border: 1px solid #ccc;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border-radius: 4px;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+button {
+  padding: 0.4rem 0.8rem;
+}
+
+.desktop-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: #1a3c6e;
+  color: #fff;
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+small.hint {
+  color: #666;
+}

@@ -1,0 +1,119 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: portal-db-credentials
+type: Opaque
+stringData:
+  MYSQL_ROOT_PASSWORD: "portal-mysql-2026"
+  MYSQL_DATABASE: "portal"
+  MYSQL_USER: "portal_user"
+  MYSQL_PASSWORD: "portal-pw-2026"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: portal-mysql-pvc
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal-mysql
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: portal-mysql }
+  template:
+    metadata:
+      labels: { app: portal-mysql }
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          envFrom: [{ secretRef: { name: portal-db-credentials } }]
+          ports: [{ containerPort: 3306 }]
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/mysql }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: portal-mysql-pvc }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal-mysql
+spec:
+  selector: { app: portal-mysql }
+  ports: [{ port: 3306, targetPort: 3306 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: portal-backend }
+  template:
+    metadata:
+      labels: { app: portal-backend }
+    spec:
+      imagePullSecrets: [{ name: regcred }]
+      containers:
+        - name: backend
+          image: 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-portal-backend:latest
+          env:
+            - { name: DB_HOST, value: "portal-mysql" }
+            - { name: DB_NAME, value: "portal" }
+            - { name: DB_USER, value: "portal_user" }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: portal-db-credentials, key: MYSQL_PASSWORD } }
+            # Placeholder substituted by CI from the real Terraform output
+            # (see .github/workflows/terraform.yml, deploy job) before this
+            # file is uploaded to S3 and applied - avoids hardcoding an API
+            # Gateway URL that changes if the Lambda/API is ever recreated.
+            - { name: EMPLOYEE_LIFECYCLE_API_URL, value: "__EMPLOYEE_LIFECYCLE_API_URL__" }
+          ports: [{ containerPort: 5000 }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal-backend
+spec:
+  selector: { app: portal-backend }
+  ports: [{ port: 5000, targetPort: 5000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: portal-frontend }
+  template:
+    metadata:
+      labels: { app: portal-frontend }
+    spec:
+      imagePullSecrets: [{ name: regcred }]
+      containers:
+        - name: frontend
+          image: 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-portal-frontend:latest
+          ports: [{ containerPort: 80 }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal-frontend
+spec:
+  type: NodePort
+  selector: { app: portal-frontend }
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080

@@ -33,3 +33,15 @@ output "employee_lifecycle_api_url" {
 output "cognito_user_pool_id" {
   value = aws_cognito_user_pool.employees.id
 }
+
+output "guacamole_url" {
+  value = "http://${aws_instance.k3s_node.public_ip}:30090/guacamole/"
+}
+
+output "k3s_node_instance_id" {
+  value = aws_instance.k3s_node.id
+}
+
+output "deploy_manifests_bucket" {
+  value = aws_s3_bucket.deploy_manifests.id
+}
