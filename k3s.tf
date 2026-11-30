@@ -94,7 +94,7 @@ resource "aws_iam_role_policy" "k3s_node_ecr" {
   role = aws_iam_role.k3s_node.id
 
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       {
         Sid      = "EcrAuth"
@@ -180,9 +180,9 @@ resource "aws_iam_role_policy" "k3s_node_s3" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Sid      = "ReadDeployManifests"
-      Effect   = "Allow"
-      Action   = ["s3:GetObject", "s3:ListBucket"]
+      Sid    = "ReadDeployManifests"
+      Effect = "Allow"
+      Action = ["s3:GetObject", "s3:ListBucket"]
       Resource = [
         aws_s3_bucket.deploy_manifests.arn,
         "${aws_s3_bucket.deploy_manifests.arn}/*",

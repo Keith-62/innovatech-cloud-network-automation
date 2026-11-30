@@ -69,7 +69,7 @@ resource "aws_iam_role_policy" "employee_lifecycle_actions" {
   role = aws_iam_role.employee_lifecycle.id
 
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       {
         Sid    = "ManageEmployeeAccounts"
