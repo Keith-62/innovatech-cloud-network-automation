@@ -36,7 +36,7 @@ resource "aws_ecr_repository" "desktop_hr" {
 
 resource "aws_security_group" "k3s" {
   name        = "${var.project_name}-${var.environment}-k3s-sg"
-  description = "k3s node - only the portal's NodePort is open to the internet; no SSH, management is via SSM like the workstation."
+  description = "k3s node - only the portal NodePort is open to the internet; no SSH, management is via SSM like the workstation."
   vpc_id      = aws_vpc.main.id
 
   ingress {
