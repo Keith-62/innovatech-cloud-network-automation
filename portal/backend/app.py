@@ -99,7 +99,8 @@ def onboard():
     db.session.add(employee)
     db.session.commit()
 
-    lambda_result = _call_employee_lifecycle("onboard", str(employee.id), job_role)
+    lambda_result = _call_employee_lifecycle("onboard", str(employee.id), job_role,
+                                              name=name, department=department)
     if lambda_result.get("ok"):
         employee.status = "active"
         db.session.commit()
@@ -123,13 +124,14 @@ def offboard():
                      "lifecycle": lambda_result})
 
 
-def _call_employee_lifecycle(action, employee_id, job_role):
+def _call_employee_lifecycle(action, employee_id, job_role, name=None, department=None):
     if not EMPLOYEE_LIFECYCLE_API_URL:
         return {"ok": False, "error": "EMPLOYEE_LIFECYCLE_API_URL not configured"}
     try:
         resp = requests.post(
             EMPLOYEE_LIFECYCLE_API_URL,
-            json={"action": action, "employee_id": employee_id, "job_role": job_role},
+            json={"action": action, "employee_id": employee_id, "job_role": job_role,
+                  "name": name, "department": department},
             timeout=10,
         )
         return {"ok": resp.ok, "status_code": resp.status_code, "body": resp.json()}
@@ -180,13 +182,11 @@ def password_reset():
 
 
 def seed_data():
+    # No fake/demo employees seeded - every row in this table should
+    # correspond to a real onboarding that actually went through Cognito
+    # and Guacamole, so the Employees list never shows an account that
+    # can't actually be offboarded or logged into.
     db.create_all()
-    if Employee.query.count() == 0:
-        db.session.add_all([
-            Employee(id=1, name="Keith Gittens", department="Engineering", job_role="engineering", status="active"),
-            Employee(id=2, name="Sam HR", department="HR", job_role="hr", status="active"),
-        ])
-        db.session.commit()
 
 
 if __name__ == "__main__":

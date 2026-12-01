@@ -88,12 +88,16 @@ def _guac_ensure_connection(token, datasource, job_role):
     return created["identifier"]
 
 
-def _guac_ensure_user(token, datasource, username, password):
+def _guac_ensure_user(token, datasource, username, password, full_name=None, organization=None):
     try:
         _guac_call("POST", f"/api/session/data/{datasource}/users", token=token, body={
             "username": username,
             "password": password,
-            "attributes": {"disabled": ""},
+            "attributes": {
+                "disabled": "",
+                "guac-full-name": full_name or "",
+                "guac-organization": organization or "",
+            },
         })
     except urllib.error.HTTPError as e:
         if e.code != 400:  # 400 here means "user already exists" - fine, idempotent
@@ -113,7 +117,7 @@ def _guac_disable_user(token, datasource, username):
     })
 
 
-def _provision_desktop_access(employee_id, job_role):
+def _provision_desktop_access(employee_id, job_role, name=None, department=None):
     """Onboard side of the Guacamole integration. Never raises - a Guacamole
     outage must not block the Cognito account from being created; failures
     are reported back in the response/audit detail instead."""
@@ -122,7 +126,8 @@ def _provision_desktop_access(employee_id, job_role):
     try:
         token, datasource = _guac_login()
         connection_id = _guac_ensure_connection(token, datasource, job_role)
-        _guac_ensure_user(token, datasource, employee_id, GUACAMOLE_VNC_PASSWORD)
+        _guac_ensure_user(token, datasource, employee_id, GUACAMOLE_VNC_PASSWORD,
+                           full_name=name, organization=department)
         _guac_set_permission(token, datasource, employee_id, connection_id, "add")
         return {"ok": True, "connection": job_role}
     except Exception as exc:  # noqa: BLE001 - genuinely want to swallow+report any Guacamole failure here
@@ -146,6 +151,7 @@ def _revoke_desktop_access(employee_id):
 def handler(event, context):
     body = json.loads(event.get("body") or "{}")
     action = body.get("action"); employee_id = body.get("employee_id"); job_role = body.get("job_role")
+    name = body.get("name"); department = body.get("department")
     if not action or not employee_id:
         return {"statusCode": 400, "body": json.dumps({"error": "action and employee_id are required"})}
     try:
@@ -157,7 +163,7 @@ def handler(event, context):
             cognito.admin_create_user(UserPoolId=USER_POOL_ID, Username=employee_id,
                 TemporaryPassword=temp_password, MessageAction="SUPPRESS")
             cognito.admin_add_user_to_group(UserPoolId=USER_POOL_ID, Username=employee_id, GroupName=group)
-            guac_result = _provision_desktop_access(employee_id, job_role)
+            guac_result = _provision_desktop_access(employee_id, job_role, name=name, department=department)
             _audit("onboard", employee_id, job_role,
                    f"account created, added to group '{group}'; guacamole: {guac_result}")
             return {"statusCode": 200, "body": json.dumps({"status": "onboarded", "group": group, "guacamole": guac_result})}
