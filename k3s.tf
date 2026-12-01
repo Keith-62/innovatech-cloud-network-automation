@@ -132,7 +132,7 @@ data "aws_ssm_parameter" "al2023_k3s" {
 
 resource "aws_instance" "k3s_node" {
   ami                         = data.aws_ssm_parameter.al2023_k3s.value
-  instance_type               = "t3.small"
+  instance_type               = "t3.xlarge"
   subnet_id                   = aws_subnet.public[0].id
   vpc_security_group_ids      = [aws_security_group.k3s.id]
   iam_instance_profile        = aws_iam_instance_profile.k3s_node.name
