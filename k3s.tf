@@ -139,6 +139,10 @@ resource "aws_instance" "k3s_node" {
   associate_public_ip_address = true
   user_data                   = file("${path.module}/k3s/bootstrap.sh")
 
+  credit_specification {
+    cpu_credits = "unlimited"
+  }
+
   root_block_device {
     volume_size = 30
     volume_type = "gp3"
