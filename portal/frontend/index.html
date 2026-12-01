@@ -21,9 +21,6 @@
     </label>
     <button onclick="onboard()">Create account &amp; grant access</button>
     <div id="onbStatus"></div>
-    <small class="hint">This calls the Employee Lifecycle Lambda, which creates the Cognito
-      account, adds the employee to the matching access group, and provisions their
-      role-based virtual desktop in Guacamole.</small>
   </section>
 
   <section>
@@ -44,7 +41,6 @@
     <p>Once onboarded, employees do not get a list of app links here - they log into
       their own virtual desktop, which shows only the apps for their role.</p>
     <a id="desktopLink" class="desktop-link" href="#" target="_blank">Open my desktop (Guacamole)</a>
-    <div><small class="hint">Set <code>GUACAMOLE_URL</code> in script.js or pass it in at build time.</small></div>
   </section>
 
   <script src="script.js"></script>
