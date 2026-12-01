@@ -19,6 +19,8 @@ jobs:
       TF_VAR_grafana_admin_password: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          clean: false
       - name: Terraform Format Check
         run: terraform fmt -check
       - name: Terraform Init
@@ -38,6 +40,8 @@ jobs:
       TF_VAR_grafana_admin_password: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          clean: false
       - name: Terraform Init
         run: terraform init
       - name: Terraform Apply
@@ -47,6 +51,8 @@ jobs:
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@v4
+        with:
+          clean: false
       - name: Lint PHP syntax
         run: docker run --rm -v ${{ github.workspace }}\demo-app:/app php:8.2-cli php -l /app/index.php
       - name: Build image
@@ -61,6 +67,8 @@ jobs:
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@v4
+        with:
+          clean: false
       - name: Terraform Init
         run: terraform init
       - name: Build and push portal + desktop images
