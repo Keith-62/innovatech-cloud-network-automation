@@ -104,7 +104,7 @@ jobs:
             "export KUBECONFIG=/etc/rancher/k3s/k3s.yaml; kubectl apply -f /tmp/manifests/portal.yaml -f /tmp/manifests/guacamole.yaml -f /tmp/manifests/desktops.yaml -f /tmp/manifests/networkpolicy.yaml"
           )
           $params = @{ commands = $commands } | ConvertTo-Json -Compress
-          $params | Out-File -Encoding utf8 ssm-params.json
+          [System.IO.File]::WriteAllText("$PWD/ssm-params.json", $params)
           $send = aws ssm send-command --instance-ids $instanceId --document-name "AWS-RunShellScript" --parameters file://ssm-params.json --region eu-central-1 --output json | ConvertFrom-Json
           Start-Sleep -Seconds 20
           aws ssm get-command-invocation --command-id $send.Command.CommandId --instance-id $instanceId --region eu-central-1
