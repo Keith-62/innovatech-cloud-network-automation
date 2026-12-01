@@ -37,8 +37,16 @@ resource "aws_lb_listener" "http" {
   }
 }
 
+resource "aws_service_discovery_http_namespace" "monitoring" {
+  name = "${var.project_name}-${var.environment}-monitoring"
+}
+
 resource "aws_ecs_cluster" "main" {
   name = "${var.project_name}-${var.environment}-cluster"
+
+  service_connect_defaults {
+    namespace = aws_service_discovery_http_namespace.monitoring.arn
+  }
 }
 
 data "aws_region" "current" {}

@@ -56,6 +56,7 @@ resource "aws_ecs_task_definition" "prometheus" {
       essential = true
       portMappings = [
         {
+          name          = "prometheus"
           containerPort = 9090
           protocol      = "tcp"
         }
@@ -84,6 +85,29 @@ resource "aws_ecs_service" "prometheus" {
     security_groups  = [aws_security_group.monitoring.id]
     assign_public_ip = true
   }
+
+  # Service Connect: gives Prometheus a stable internal DNS name
+  # (http://prometheus:9090) that doesn't change on task restart, replacing
+  # the old "look up the private IP by hand and paste it into Grafana" step.
+  service_connect_configuration {
+    enabled   = true
+    namespace = aws_service_discovery_http_namespace.monitoring.arn
+
+    service {
+      port_name      = "prometheus"
+      discovery_name = "prometheus"
+
+      client_alias {
+        port     = 9090
+        dns_name = "prometheus"
+      }
+    }
+  }
+}
+
+resource "aws_ecr_repository" "grafana_custom" {
+  name         = "${var.project_name}-grafana-custom"
+  force_delete = true
 }
 
 resource "aws_cloudwatch_log_group" "grafana" {
@@ -102,7 +126,7 @@ resource "aws_ecs_task_definition" "grafana" {
   container_definitions = jsonencode([
     {
       name      = "grafana"
-      image     = "grafana/grafana:latest"
+      image     = "${aws_ecr_repository.grafana_custom.repository_url}:latest"
       essential = true
       portMappings = [
         {
@@ -139,5 +163,12 @@ resource "aws_ecs_service" "grafana" {
     subnets          = aws_subnet.public[*].id
     security_groups  = [aws_security_group.monitoring.id]
     assign_public_ip = true
+  }
+
+  # Service Connect client: resolves "prometheus" to Prometheus's current
+  # task via internal DNS, no manual IP entry, survives restarts.
+  service_connect_configuration {
+    enabled   = true
+    namespace = aws_service_discovery_http_namespace.monitoring.arn
   }
 }
