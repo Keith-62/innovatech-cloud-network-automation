@@ -11,4 +11,4 @@ terraform.tfstate*.backup
 
 # CI-generated artifacts - rendered at deploy time, never hand-edited
 k8s/portal.rendered.yaml
-ssm-params.json
+*-params.json
