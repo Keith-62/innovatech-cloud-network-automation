@@ -20,10 +20,7 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
 
-# Set by Terraform to the employee-lifecycle Lambda's API Gateway URL
-# (see outputs.tf: employee_lifecycle_api_url). This is the one call this
-# portal makes outward - everything else (Cognito, Guacamole, DynamoDB
-# audit log) happens inside that Lambda, not here.
+
 EMPLOYEE_LIFECYCLE_API_URL = os.environ.get("EMPLOYEE_LIFECYCLE_API_URL", "")
 
 JOB_ROLES = ["engineering", "finance", "hr"]
@@ -116,7 +113,8 @@ def offboard():
     if not employee:
         return jsonify({"error": "employee not found"}), 404
 
-    lambda_result = _call_employee_lifecycle("offboard", str(employee.id), employee.job_role)
+    lambda_result = _call_employee_lifecycle("offboard", str(employee.id), employee.job_role,
+                                               name=employee.name)
     if lambda_result.get("ok"):
         employee.status = "offboarded"
         db.session.commit()
@@ -182,10 +180,7 @@ def password_reset():
 
 
 def seed_data():
-    # No fake/demo employees seeded - every row in this table should
-    # correspond to a real onboarding that actually went through Cognito
-    # and Guacamole, so the Employees list never shows an account that
-    # can't actually be offboarded or logged into.
+    
     db.create_all()
 
 

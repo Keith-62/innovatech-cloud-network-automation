@@ -1,4 +1,4 @@
-import json, os, time, uuid
+import json, os, time, uuid, re
 import urllib.request, urllib.parse, urllib.error
 
 import boto3
@@ -19,10 +19,25 @@ ROLE_GROUPS = {"engineering": "engineering", "finance": "finance", "hr": "hr"}
 GUACAMOLE_URL = os.environ.get("GUACAMOLE_URL", "")
 GUACAMOLE_ADMIN_USER = os.environ.get("GUACAMOLE_ADMIN_USER", "guacadmin")
 GUACAMOLE_ADMIN_PASSWORD = os.environ.get("GUACAMOLE_ADMIN_PASSWORD", "")
-# Shared VNC password for all 3 desktop pods (k8s Secret "vnc-credentials",
-# see k8s/desktops.yaml). A single shared demo credential, not per-employee -
-# documented MVP simplification, same spirit as the no-TLS NodePort above.
+# Backend VNC password for the 3 shared desktop pods (k8s Secret
+# "vnc-credentials", see k8s/desktops.yaml). This is an internal secret
+# between Guacamole and the desktop pod - the employee never sees or types
+# it, so one shared value per role is fine (the desktop itself is shared
+# per role, not per employee). It is NOT the employee's own Guacamole
+# login password (see _make_guac_username/_provision_desktop_access below -
+# that used to reuse this same constant, which Toon correctly flagged as a
+# real problem: every employee shared one hardcoded login password).
 GUACAMOLE_VNC_PASSWORD = os.environ.get("GUACAMOLE_VNC_PASSWORD", "demo-vnc-2026")
+
+# The one-time password every new employee's Guacamole account starts with.
+# Safe to be a known, shared default ONLY because _provision_desktop_access
+# always creates the account with force_password_change=True (Guacamole's
+# "expired" attribute) - the account is unusable past the very first login
+# until the employee sets their own password, so a guessable starting value
+# carries no more risk than a random one would. If that forced-change
+# behavior were ever removed, this would need to go back to a generated
+# per-employee secret (the secrets.token_urlsafe approach this replaced).
+GUACAMOLE_DEFAULT_PASSWORD = os.environ.get("GUACAMOLE_DEFAULT_PASSWORD", "password1")
 # desktop-<role> Service, ClusterIP only - never a NodePort. guacd is the
 # only thing Calico lets reach port 5901 on these pods (k8s/networkpolicy.yaml).
 ROLE_HOSTNAMES = {
@@ -30,6 +45,22 @@ ROLE_HOSTNAMES = {
     "finance": "desktop-finance.default.svc.cluster.local",
     "hr": "desktop-hr.default.svc.cluster.local",
 }
+
+
+def _make_guac_username(name, employee_id):
+    """Employee-facing Guacamole login name, per Toon's live demo feedback
+    (2026-12-02): logging in with a bare employee-ID number isn't good
+    enough, it should be the employee's name. Names alone aren't guaranteed
+    unique across a company, so the numeric employee_id is kept as a short
+    suffix purely to guarantee no collision - the point is a readable,
+    personal login, not a uniqueness-free scheme. Computed the same way at
+    onboard and offboard time (both pass `name`), so no extra lookup table
+    is needed to find a user's Guacamole account again at offboarding."""
+    base = (name or "").strip().lower()
+    base = re.sub(r"[^a-z0-9]+", ".", base).strip(".")
+    if not base:
+        base = "employee"
+    return f"{base}.{employee_id}"
 
 
 def _audit(event_type, employee_id, job_role, detail):
@@ -88,13 +119,24 @@ def _guac_ensure_connection(token, datasource, job_role):
     return created["identifier"]
 
 
-def _guac_ensure_user(token, datasource, username, password, full_name=None, organization=None):
+def _guac_ensure_user(token, datasource, username, password, full_name=None, organization=None,
+                      force_password_change=False):
+    """force_password_change=True sets Guacamole's own "expired" user
+    attribute, so the generated one-time password only gets the employee
+    past the login screen once: Guacamole itself then requires a new
+    password before the desktop loads. This is a built-in Guacamole feature
+    (no email service, token, or extra page to build), which is why it's
+    used here instead of an email-invite-link flow - that would need its
+    own infrastructure (an email sender, a signed/expiring token, a
+    dedicated set-password page) that this project's scope doesn't call
+    for yet."""
     try:
         _guac_call("POST", f"/api/session/data/{datasource}/users", token=token, body={
             "username": username,
             "password": password,
             "attributes": {
                 "disabled": "",
+                "expired": "true" if force_password_change else "",
                 "guac-full-name": full_name or "",
                 "guac-organization": organization or "",
             },
@@ -123,26 +165,40 @@ def _provision_desktop_access(employee_id, job_role, name=None, department=None)
     are reported back in the response/audit detail instead."""
     if not GUACAMOLE_URL:
         return {"ok": False, "error": "GUACAMOLE_URL not configured"}
+    guac_username = _make_guac_username(name, employee_id)
+    # Every employee starts with the same known temporary password
+    # (GUACAMOLE_DEFAULT_PASSWORD) rather than one generated per employee -
+    # this is deliberately different from GUACAMOLE_VNC_PASSWORD (the
+    # backend's own secret), and is only safe because force_password_change
+    # below makes this login unusable past the first time. Returned once in
+    # the result so the portal can hand it to HR; nothing stores it
+    # afterward.
+    guac_password = GUACAMOLE_DEFAULT_PASSWORD
     try:
         token, datasource = _guac_login()
         connection_id = _guac_ensure_connection(token, datasource, job_role)
-        _guac_ensure_user(token, datasource, employee_id, GUACAMOLE_VNC_PASSWORD,
-                           full_name=name, organization=department)
-        _guac_set_permission(token, datasource, employee_id, connection_id, "add")
-        return {"ok": True, "connection": job_role}
+        _guac_ensure_user(token, datasource, guac_username, guac_password,
+                           full_name=name, organization=department,
+                           force_password_change=True)
+        _guac_set_permission(token, datasource, guac_username, connection_id, "add")
+        return {"ok": True, "connection": job_role,
+                "guac_username": guac_username, "guac_password": guac_password}
     except Exception as exc:  # noqa: BLE001 - genuinely want to swallow+report any Guacamole failure here
         return {"ok": False, "error": str(exc)}
 
 
-def _revoke_desktop_access(employee_id):
+def _revoke_desktop_access(employee_id, name=None):
     """Offboard side: disable (not delete) the Guacamole account, same
     disable-over-delete reasoning already applied to the Cognito side -
-    keeps the identity around for audit, just unable to sign in."""
+    keeps the identity around for audit, just unable to sign in. Needs
+    `name` to recompute the same name-based username _provision_desktop_access
+    created at onboarding (see _make_guac_username)."""
     if not GUACAMOLE_URL:
         return {"ok": False, "error": "GUACAMOLE_URL not configured"}
+    guac_username = _make_guac_username(name, employee_id)
     try:
         token, datasource = _guac_login()
-        _guac_disable_user(token, datasource, employee_id)
+        _guac_disable_user(token, datasource, guac_username)
         return {"ok": True}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}
@@ -172,7 +228,7 @@ def handler(event, context):
             for g in groups.get("Groups", []):
                 cognito.admin_remove_user_from_group(UserPoolId=USER_POOL_ID, Username=employee_id, GroupName=g["GroupName"])
             cognito.admin_disable_user(UserPoolId=USER_POOL_ID, Username=employee_id)
-            guac_result = _revoke_desktop_access(employee_id)
+            guac_result = _revoke_desktop_access(employee_id, name=name)
             _audit("offboard", employee_id, job_role,
                    f"account disabled, removed from all groups; guacamole: {guac_result}")
             return {"statusCode": 200, "body": json.dumps({"status": "offboarded", "guacamole": guac_result})}

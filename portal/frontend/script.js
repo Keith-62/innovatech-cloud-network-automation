@@ -14,9 +14,17 @@ async function onboard() {
     body: JSON.stringify({ name, department, job_role }),
   });
   const data = await res.json();
+  const guacUser = data.lifecycle && data.lifecycle.guac_username;
+  const guacPass = data.lifecycle && data.lifecycle.guac_password;
   const onbStatus = document.getElementById("onbStatus");
   onbStatus.textContent = res.ok
-    ? `Employee #${data.employee_id} created, status: ${data.status}`
+    ? (guacUser
+        // Shown once, right after creation - nothing stores this password
+        // after this point, so this is HR's only chance to hand it over.
+        ? `Employee #${data.employee_id} created, status: ${data.status}. ` +
+          `Guacamole login - username: ${guacUser}, one-time password: ${guacPass} ` +
+          `(they'll be asked to set their own password on first login)`
+        : `Employee #${data.employee_id} created, status: ${data.status}`)
     : `Failed: ${data.error || JSON.stringify(data)}`;
   onbStatus.className = res.ok ? "status-ok" : "status-error";
   loadEmployees();
