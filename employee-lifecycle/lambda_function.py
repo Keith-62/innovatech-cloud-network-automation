@@ -130,20 +130,30 @@ def _guac_ensure_user(token, datasource, username, password, full_name=None, org
     own infrastructure (an email sender, a signed/expiring token, a
     dedicated set-password page) that this project's scope doesn't call
     for yet."""
+    body = {
+        "username": username,
+        "password": password,
+        "attributes": {
+            "disabled": "",
+            "expired": "true" if force_password_change else "",
+            "guac-full-name": full_name or "",
+            "guac-organization": organization or "",
+        },
+    }
     try:
-        _guac_call("POST", f"/api/session/data/{datasource}/users", token=token, body={
-            "username": username,
-            "password": password,
-            "attributes": {
-                "disabled": "",
-                "expired": "true" if force_password_change else "",
-                "guac-full-name": full_name or "",
-                "guac-organization": organization or "",
-            },
-        })
+        _guac_call("POST", f"/api/session/data/{datasource}/users", token=token, body=body)
     except urllib.error.HTTPError as e:
-        if e.code != 400:  # 400 here means "user already exists" - fine, idempotent
+        if e.code != 400:
             raise
+        # User already exists (re-onboarding the same test employee, a
+        # retried request, etc.) - update it to match instead of silently
+        # leaving it as-is. The old "ignore 400 and move on" behavior meant
+        # a second onboard of the same employee always *displayed* a fresh
+        # password/expired-flag in the portal, but never actually applied
+        # them to the existing account, so logging in with what the portal
+        # just showed you would fail against an account still holding
+        # whatever password it had from before.
+        _guac_call("PUT", f"/api/session/data/{datasource}/users/{username}", token=token, body=body)
 
 
 def _guac_set_permission(token, datasource, username, connection_id, op):
