@@ -61,7 +61,9 @@ jobs:
         run: |
           $password = aws ecr get-login-password --region eu-central-1
           docker login --username AWS --password $password 136191772756.dkr.ecr.eu-central-1.amazonaws.com
+          if ($LASTEXITCODE -ne 0) { throw "docker login failed (exit $LASTEXITCODE)" }
           docker push 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-demo-app:latest
+          if ($LASTEXITCODE -ne 0) { throw "docker push failed for innovatech-demo-app (exit $LASTEXITCODE)" }
   deploy-to-k3s:
     needs: [app-build-deploy, terraform-apply]
     runs-on: self-hosted
@@ -73,18 +75,28 @@ jobs:
         run: terraform init
       - name: Build and push portal + desktop images
         run: |
+          function Invoke-Checked {
+            param([string]$Description)
+            if ($LASTEXITCODE -ne 0) { throw "$Description failed (exit $LASTEXITCODE)" }
+          }
           $password = aws ecr get-login-password --region eu-central-1
           docker login --username AWS --password $password 136191772756.dkr.ecr.eu-central-1.amazonaws.com
-          docker build -t 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-portal-frontend:latest ./portal/frontend
-          docker push 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-portal-frontend:latest
-          docker build -t 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-portal-backend:latest ./portal/backend
-          docker push 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-portal-backend:latest
-          docker build -t 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-desktop-engineering:latest ./desktops/engineering
-          docker push 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-desktop-engineering:latest
-          docker build -t 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-desktop-finance:latest ./desktops/finance
-          docker push 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-desktop-finance:latest
-          docker build -t 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-desktop-hr:latest ./desktops/hr
-          docker push 136191772756.dkr.ecr.eu-central-1.amazonaws.com/innovatech-desktop-hr:latest
+          Invoke-Checked "docker login"
+
+          $images = @(
+            @{ Name = "innovatech-portal-frontend"; Path = "./portal/frontend" },
+            @{ Name = "innovatech-portal-backend";  Path = "./portal/backend" },
+            @{ Name = "innovatech-desktop-engineering"; Path = "./desktops/engineering" },
+            @{ Name = "innovatech-desktop-finance"; Path = "./desktops/finance" },
+            @{ Name = "innovatech-desktop-hr"; Path = "./desktops/hr" }
+          )
+          foreach ($img in $images) {
+            $tag = "136191772756.dkr.ecr.eu-central-1.amazonaws.com/$($img.Name):latest"
+            docker build -t $tag $img.Path
+            Invoke-Checked "docker build ($($img.Name))"
+            docker push $tag
+            Invoke-Checked "docker push ($($img.Name))"
+          }
       - name: Render manifests and upload to S3
         run: |
           $apiUrl = terraform output -raw employee_lifecycle_api_url
@@ -107,4 +119,8 @@ jobs:
           [System.IO.File]::WriteAllText("$PWD/ssm-params.json", $params)
           $send = aws ssm send-command --instance-ids $instanceId --document-name "AWS-RunShellScript" --parameters file://ssm-params.json --region eu-central-1 --output json | ConvertFrom-Json
           Start-Sleep -Seconds 20
-          aws ssm get-command-invocation --command-id $send.Command.CommandId --instance-id $instanceId --region eu-central-1
+          $invocation = aws ssm get-command-invocation --command-id $send.Command.CommandId --instance-id $instanceId --region eu-central-1 --output json | ConvertFrom-Json
+          $invocation | ConvertTo-Json
+          if ($invocation.Status -ne "Success") {
+            throw "kubectl apply via SSM did not succeed (Status: $($invocation.Status)): $($invocation.StandardErrorContent)"
+          }

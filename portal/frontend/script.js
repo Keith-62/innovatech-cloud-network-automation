@@ -1,12 +1,6 @@
 const API_BASE = "/api";
-// Guacamole runs on the same k3s node as this portal, just on a different
-// NodePort (30090) - derive the URL from whatever host the browser is
-// already using instead of hardcoding an IP that changes on every
-// instance replace/resize.
-const GUACAMOLE_URL = `http://${window.location.hostname}:30090/guacamole/`;
 
 document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("desktopLink").href = GUACAMOLE_URL;
   loadEmployees();
 });
 
