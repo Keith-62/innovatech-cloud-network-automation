@@ -14,9 +14,11 @@ async function onboard() {
     body: JSON.stringify({ name, department, job_role }),
   });
   const data = await res.json();
-  document.getElementById("onbStatus").textContent = res.ok
+  const onbStatus = document.getElementById("onbStatus");
+  onbStatus.textContent = res.ok
     ? `Employee #${data.employee_id} created, status: ${data.status}`
     : `Failed: ${data.error || JSON.stringify(data)}`;
+  onbStatus.className = res.ok ? "status-ok" : "status-error";
   loadEmployees();
 }
 
@@ -28,9 +30,11 @@ async function offboard() {
     body: JSON.stringify({ employee_id }),
   });
   const data = await res.json();
-  document.getElementById("offStatus").textContent = res.ok
+  const offStatus = document.getElementById("offStatus");
+  offStatus.textContent = res.ok
     ? `Employee #${data.employee_id} status: ${data.status}`
     : `Failed: ${data.error || JSON.stringify(data)}`;
+  offStatus.className = res.ok ? "status-ok" : "status-error";
   loadEmployees();
 }
 
