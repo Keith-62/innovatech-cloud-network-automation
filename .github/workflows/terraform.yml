@@ -66,6 +66,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "docker push failed for innovatech-demo-app (exit $LASTEXITCODE)" }
   deploy-to-k3s:
     needs: [app-build-deploy, terraform-apply]
+    # terraform-apply only runs on a manual workflow_dispatch with apply=true,
+    # so on every normal push it's skipped by design - not failed. The
+    # default `needs` condition treats a skipped dependency the same as a
+    # failed one, which was silently skipping this entire job (the one that
+    # actually builds/pushes the app images and deploys them) on every push.
+    # Only continue if app-build-deploy actually succeeded, and treat
+    # terraform-apply's skip as fine as long as it didn't actually fail.
+    if: |
+      always() &&
+      needs.app-build-deploy.result == 'success' &&
+      (needs.terraform-apply.result == 'success' || needs.terraform-apply.result == 'skipped')
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@v4
