@@ -32,7 +32,15 @@ jobs:
 
   terraform-apply:
     needs: terraform-plan
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.apply == 'true'
+    # Apply automatically on every push to main (terraform apply is meant to
+    # be idempotent/safe to re-run), and still allow a manual workflow_dispatch
+    # run with apply=true for re-running apply without a new commit. Before
+    # this, apply only ever ran on a manual trigger, which silently meant any
+    # change requiring a real apply (e.g. updated Lambda code) was never
+    # actually deployed by a normal push - the same root cause as the
+    # deploy-to-k3s skip-cascade bug, just affecting Terraform-managed
+    # resources instead of the Docker images.
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.apply == 'true')
     runs-on: self-hosted
     env:
       TF_VAR_db_username: ${{ secrets.DB_USERNAME }}
