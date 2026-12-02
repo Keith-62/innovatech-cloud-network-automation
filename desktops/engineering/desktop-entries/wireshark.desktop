@@ -5,4 +5,4 @@ Exec=/opt/apps/wireshark.sh
 Icon=network-wired
 Terminal=false
 Type=Application
-Categories=Network;
+Categories=Internet;
